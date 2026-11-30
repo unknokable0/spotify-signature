@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spotify Signature — демо v1.2.0 (плавные строки + iris-вход + значок)</title>
+<style>
+/* ============================================================
+ * Spotify Signature v1.2.0 — SMOOTH LINES + IRIS + WAVE ENTRANCE
+ * Reference copy of the entrance + line-transition stylesheet
+ * (v6.9-era snapshot; the embedded CSS in spotify-signature.js is
+ * the authoritative one).
+ * v1.2.0: the row ripple now targets .sig-line-text/.sig-line-tr
+ * wrappers INSIDE the demo rows (the demo markup matches the
+ * extension's structure now — previously the whole ladder was dead)
+ * and the iris carries will-change for a compositor-driven clip.
+ *
+ * v6.9 changes vs v6.8 (the «текст дёргается» pass):
+ *   - sigLineIn/sigTrIn no longer start at opacity 0 — the line
+ *     text was already on screen, so it used to BLINK on every
+ *     line change; now it rises 7px from the resting dim frame.
+ *   - the .sig-past -7px lift and the .sig-active scale(1.02)
+ *     are REMOVED (double motion on top of the follow glide).
+ *   - rows animate opacity/blur only (pure paint).
+ *   - the wave ripple is scoped :not(.sig-active) — dropping the
+ *     wave class at ~2s no longer REPLAYS the active line's
+ *     entrance mid-session (v6.8 bug).
+ *   - the fullscreen transform scale is gone: opacity + iris only,
+ *     one calm curve family cubic-bezier(0.16,1,0.3,1), 0.72s.
+ *   - NEW playbar icon: three-bar equalizer, pulsing on hover and
+ *     while the mode is open (.sig-btn-open).
+ * Demo-only parts are marked DEMO ONLY below.
+ * ============================================================ */
+
+.sig-overlay {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 2147483000;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #0c0e11;
+    opacity: 0;
+    /* v6.9: no transform scale — the iris alone carries the open
+       (the v6.8 scale repainted every pixel per frame on top of the
+       clip-path animation and read as canvas wobble) */
+    clip-path: circle(0px at var(--ent-x, 50%) var(--ent-y, 100%));
+    transition: opacity 0.42s ease, bottom 0.42s cubic-bezier(0.16, 1, 0.3, 1), clip-path 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: "Hanken Grotesk", "CircularSp", "CircularSpTitle", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.sig-overlay {
+    will-change: clip-path, opacity;
+}
+
+.sig-overlay.sig-open-in {
+    opacity: 1;
+    /* 142% = numeric farthest-corner from ANY origin; v6.9: the open
+       rides the same calm curve family as everything else */
+    clip-path: circle(142% at var(--ent-x, 50%) var(--ent-y, 100%));
+    transition: opacity 0.55s ease, bottom 0.42s cubic-bezier(0.16, 1, 0.3, 1), clip-path 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sig-overlay.sig-close-out { opacity: 0; }
+
+/* v6.8 wave choreography (kept) */
+.sig-overlay.sig-open-in .sig-stage { animation: sigStageIn 0.3s ease backwards; }
+.sig-overlay.sig-open-in .sig-cover-wrap { animation: sigCoverIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--ent-d, 130ms) backwards; }
+.sig-overlay.sig-open-in .sig-cover { animation: sigCoverBoxIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 90ms) backwards; }
+.sig-overlay.sig-open-in .sig-cover-glow { animation: sigGlowIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 200ms) backwards; }
+.sig-overlay.sig-open-in .sig-meta-title-row { animation: sigMetaIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 120ms) backwards; }
+.sig-overlay.sig-open-in .sig-meta-artists-row { animation: sigMetaIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 170ms) backwards; }
+.sig-overlay.sig-open-in .sig-meta-album { animation: sigMetaIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 220ms) backwards; }
+.sig-overlay.sig-open-in .sig-lyrics-col { animation: sigLyricsIn 0.35s ease calc(var(--ent-d, 130ms) + 40ms) backwards; }
+
+/* v6.9: the ripple skips the ACTIVE row (:not(.sig-active)) — the
+   active line keeps its own entrance the whole time, so dropping the
+   wave class restarts NOTHING (the v6.8 double-animation bug) */
+.sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-text {
+    animation: sigRowIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 80ms + var(--row-i, 0ms)) backwards;
+}
+.sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-tr {
+    animation: sigRowIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 200ms + var(--row-i, 0ms)) backwards;
+}
+.sig-lyrics-lines > .sig-lyric:nth-child(2)  { --row-i: 40ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(3)  { --row-i: 80ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(4)  { --row-i: 120ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(5)  { --row-i: 160ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(6)  { --row-i: 200ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(7)  { --row-i: 240ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(8)  { --row-i: 280ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(9)  { --row-i: 320ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(10) { --row-i: 360ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(11) { --row-i: 400ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(12) { --row-i: 440ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(13) { --row-i: 480ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(14) { --row-i: 520ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(15) { --row-i: 560ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(16) { --row-i: 600ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(17) { --row-i: 640ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(18) { --row-i: 680ms; }
+
+@keyframes sigStageIn  { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes sigCoverIn  { 0% { opacity: 0; transform: scale(0.94); filter: blur(10px); } 100% { opacity: 1; transform: scale(1); filter: blur(0); } }
+@keyframes sigLyricsIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes sigMetaIn   { 0% { opacity: 0; transform: translateY(8px); filter: blur(2px); } 100% { opacity: 1; transform: translateY(0); filter: blur(0); } }
+@keyframes sigRowIn    { 0% { opacity: 0; transform: translateY(9px); filter: blur(3px); } 100% { opacity: 1; transform: translateY(0); filter: blur(0); } }
+@keyframes sigGlowIn   { 0% { opacity: 0; } 100% { opacity: 0.34; } }
+@keyframes sigCoverBoxIn { from { opacity: 0; transform: scale(0.92); filter: blur(14px); } to { opacity: 1; transform: scale(1); filter: blur(0); } }
+
+.sig-overlay.sig-enter-skip .sig-stage,
+.sig-overlay.sig-enter-skip .sig-cover-wrap,
+.sig-overlay.sig-enter-skip .sig-cover,
+.sig-overlay.sig-enter-skip .sig-cover-glow,
+.sig-overlay.sig-enter-skip .sig-meta-title-row,
+.sig-overlay.sig-enter-skip .sig-meta-artists-row,
+.sig-overlay.sig-enter-skip .sig-meta-album,
+.sig-overlay.sig-enter-skip .sig-lyrics-col,
+.sig-overlay.sig-enter-skip .sig-lyric { animation: none !important; }
+
+.sig-overlay.sig-close-out .sig-stage,
+.sig-overlay.sig-close-out .sig-cover-wrap,
+.sig-overlay.sig-close-out .sig-lyrics-col {
+    animation: none !important;
+    transition: opacity 0.3s ease, transform 0.3s ease !important;
+    opacity: 0;
+}
+.sig-overlay.sig-close-out .sig-stage      { transform: translateY(12px); }
+.sig-overlay.sig-close-out .sig-cover-wrap { transform: scale(0.97); }
+.sig-overlay.sig-close-out .sig-lyrics-col { transform: translateY(10px); }
+
+/* ---------- v6.9 LINE TRANSITION (the smooth pass) ----------
+   The same rules the extension runs, ported to the demo classes.
+   No opacity-0 blink, no past lift, no active scale — rows change
+   opacity/blur/color only, and the active text rises 7px from the
+   resting frame. */
+.sig-lyric {
+    opacity: max(0.14, calc(0.44 - var(--sigd, 2) * 0.055));
+    filter: blur(min(1.8px, calc(var(--sigd, 2) * 0.3px)));
+    transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), filter 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sig-lyric.sig-active, .sig-lyric.sig-near { will-change: opacity, filter; }
+.sig-lyric.sig-past { /* v6.9: rows keep their place — no lift */ }
+.sig-lyric.sig-active { opacity: 1; filter: blur(0); }
+.sig-lyric:hover { opacity: 0.75; filter: blur(0); }
+
+/* active text: rise from the resting frame — NO blink */
+@keyframes sigLineIn {
+    0%   { opacity: 1; transform: translate3d(0, 7px, 0); filter: blur(2px); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+/* RU translation: from its resting dim value — NO blink */
+@keyframes sigTrIn {
+    0%   { opacity: 0.55; transform: translate3d(0, 5px, 0); filter: blur(1px); }
+    100% { opacity: 0.9; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+
+/* ---------- DEMO ONLY: static layout mock ---------- */
+html, body { margin: 0; height: 100%; background: #0c0e11; overflow: hidden;
+    font-family: "Hanken Grotesk", "CircularSp", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+.sig-demo-ambient {
+    position: absolute; inset: 0; z-index: 0; overflow: hidden;
+    background:
+        radial-gradient(52% 60% at 22% 46%, rgba(212, 108, 88, 0.35), rgba(212, 108, 88, 0) 70%),
+        radial-gradient(40% 52% at 82% 30%, rgba(151, 122, 74, 0.3), rgba(151, 122, 74, 0) 72%),
+        radial-gradient(46% 55% at 62% 84%, rgba(84, 92, 112, 0.25), rgba(84, 92, 112, 0) 70%);
+}
+.sig-overlay-header {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 4;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px;
+    color: rgba(255, 255, 255, 0.75);
+}
+.sig-demo-label { font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.8; }
+.sig-demo-gear {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.6);
+    display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.sig-overlay-body {
+    position: relative; z-index: 2; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    gap: clamp(28px, 6vw, 90px); padding: 0 clamp(16px, 5vw, 72px);
+}
+.sig-stage {
+    display: flex;
+    align-items: center;
+    gap: clamp(28px, 6vw, 90px);
+}
+.sig-side { display: flex; flex-direction: column; gap: clamp(16px, 2.8vh, 24px); }
+.sig-cover-wrap { width: min(46vw, 300px, 38vh); position: relative; }
+.sig-cover {
+    border-radius: 20px; overflow: hidden;
+    box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.sig-cover svg { display: block; width: 100%; height: auto; }
+.sig-cover-glow {
+    position: absolute; inset: -12%; border-radius: 28px; opacity: 0.34;
+    background: radial-gradient(60% 60% at 50% 42%, rgba(212, 160, 110, 0.5), rgba(212, 160, 110, 0) 72%);
+    filter: blur(24px); z-index: -1;
+}
+.sig-meta { text-align: left; }
+.sig-meta-title-row, .sig-meta-artists-row, .sig-meta-album { margin: 0; }
+.sig-demo-title { font-size: clamp(20px, 2.2vw, 30px); font-weight: 700; color: #ffffff; letter-spacing: -0.01em; }
+.sig-demo-artists { font-size: clamp(14px, 1.2vw, 17px); font-weight: 600; color: rgba(255, 255, 255, 0.82); }
+.sig-demo-album { font-size: clamp(12px, 1vw, 14px); color: rgba(255, 255, 255, 0.5); }
+.sig-lyrics-col {
+    width: min(52vw, 560px); display: flex; flex-direction: column;
+    gap: clamp(14px, 2.6vh, 26px);
+}
+/* demo line = the extension's .sig-line-text metrics */
+.sig-demo-line { margin: 0; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em;
+    font-size: clamp(16px, 1.55vw, 26px); color: rgba(255, 255, 255, 0.7);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); cursor: pointer;
+    transition: color 0.42s cubic-bezier(0.16, 1, 0.3, 1), text-shadow 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+.sig-demo-line small { display: block; font-size: 0.62em; font-weight: 400; color: #a1a1a6; margin-top: 4px;
+    opacity: 0.55; transition: color 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+.sig-demo-line.sig-active { color: #ffffff; text-shadow: 0 0 22px rgba(255, 255, 255, 0.24), 0 0 42px rgba(255, 255, 255, 0.1); }
+.sig-demo-line.sig-active small { color: #d1d5db; opacity: 0.9; }
+/* v6.9 entrances (chained to .sig-active on the demo line itself) */
+.sig-demo-line.sig-active { animation: sigLineIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.sig-demo-line.sig-active small { animation: sigTrIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both; }
+
+/* ---------- v6.9 NEW ICON: three-bar equalizer ---------- */
+.sig-eqbtn {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2147483647;
+    width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), background 0.28s ease;
+}
+.sig-eqbtn:hover { background: rgba(255, 255, 255, 0.16); transform: translateX(-50%) scale(1.06); }
+.sig-eq .sig-eq-b {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transform: scaleY(1);
+}
+.sig-eqbtn:hover .sig-eq-b, .sig-eqbtn.sig-btn-open .sig-eq-b {
+    animation: sigEqPulse 0.92s ease-in-out infinite;
+    animation-delay: calc(var(--eq-i, 0) * -0.31s);
+}
+@keyframes sigEqPulse {
+    0%, 100% { transform: scaleY(1); }
+    50%      { transform: scaleY(0.42); }
+}
+.sig-demo-hint {
+    position: fixed; right: 14px; bottom: 12px; z-index: 2147483647;
+    font: 12px/1 "Hanken Grotesk", "Segoe UI", Arial, sans-serif;
+    color: rgba(255, 255, 255, 0.55);
+    background: rgba(20, 20, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px; padding: 9px 14px; cursor: pointer;
+}
+.sig-demo-hint:hover { background: rgba(52, 52, 52, 0.9); color: #fff; }
+@media (max-width: 640px) {
+    .sig-lyrics-col { display: none; }
+    .sig-overlay-body { justify-content: center; }
+    .sig-cover-wrap { width: min(72vw, 300px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sig-overlay { clip-path: none !important; transition: opacity 0.22s ease !important; }
+    .sig-overlay.sig-open-in .sig-stage,
+    .sig-overlay.sig-open-in .sig-cover-wrap,
+    .sig-overlay.sig-open-in .sig-cover,
+    .sig-overlay.sig-open-in .sig-cover-glow,
+    .sig-overlay.sig-open-in .sig-meta-title-row,
+    .sig-overlay.sig-open-in .sig-meta-artists-row,
+    .sig-overlay.sig-open-in .sig-meta-album,
+    .sig-overlay.sig-open-in .sig-lyrics-col,
+    .sig-lyric, .sig-demo-line, .sig-demo-line small { animation: none !important; }
+    .sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-text,
+    .sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-tr { animation: none !important; }
+    .sig-eq .sig-eq-b { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="sig-overlay sig-open-in" id="overlay" role="dialog" aria-label="Демо входа">
+    <div class="sig-demo-ambient" aria-hidden="true"></div>
+    <div class="sig-overlay-header">
+        <span class="sig-demo-label">Signature</span>
+        <span class="sig-demo-gear">⚙</span>
+    </div>
+    <div class="sig-overlay-body">
+        <div class="sig-stage">
+            <div class="sig-side">
+                <div class="sig-cover-wrap">
+                    <div class="sig-cover-glow" aria-hidden="true"></div>
+                    <div class="sig-cover">
+                        <svg viewBox="0 0 300 300" aria-hidden="true">
+                            <defs>
+                                <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0" stop-color="#c8a882"/>
+                                    <stop offset="0.55" stop-color="#8a5a44"/>
+                                    <stop offset="1" stop-color="#2a2028"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="300" height="300" fill="url(#g1)"/>
+                            <circle cx="150" cy="150" r="86" fill="none" stroke="rgba(12,14,17,0.55)" stroke-width="2"/>
+                            <circle cx="150" cy="150" r="62" fill="none" stroke="rgba(12,14,17,0.45)" stroke-width="2"/>
+                            <circle cx="150" cy="150" r="34" fill="#0c0e11"/>
+                            <circle cx="150" cy="150" r="10" fill="#c8a882"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="sig-meta">
+                    <div class="sig-meta-title-row"><span class="sig-demo-title">Night Lights</span></div>
+                    <div class="sig-meta-artists-row"><span class="sig-demo-artists">Aurora Fields</span></div>
+                    <div class="sig-meta-album"><span class="sig-demo-album">Midnight Sessions · 2026</span></div>
+                </div>
+            </div>
+            <div class="sig-lyrics-col">
+                <div class="sig-lyrics-lines" id="lines">
+                    <p class="sig-demo-line sig-lyric"><span class="sig-line-text">Half a dream, half awake</span><small class="sig-line-tr">Полусон, полудремота</small></p>
+                    <p class="sig-demo-line sig-lyric"><span class="sig-line-text">The city breathes beneath the rain</span><small class="sig-line-tr">Город дышит под дождём</small></p>
+                    <p class="sig-demo-line sig-lyric"><span class="sig-line-text">Every window holds a face</span><small class="sig-line-tr">В каждом окне — чьё-то лицо</small></p>
+                    <p class="sig-demo-line sig-lyric"><span class="sig-line-text">Passing by like a distant train</span><small class="sig-line-tr">Проносятся, как дальний поезд</small></p>
+                    <p class="sig-demo-line sig-lyric"><span class="sig-line-text">And I keep the light on just in case</span><small class="sig-line-tr">И я оставлю свет — на всякий случай</small></p>
+                    <p class="sig-demo-line sig-lyric"><span class="sig-line-text">Half a dream, half awake again</span><small class="sig-line-tr">И снова — полусон, полудремота</small></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- v6.9: the new playbar icon (three-bar equalizer) — click replays
+     the entrance growing out of the icon itself -->
+<button class="sig-eqbtn" id="eqbtn" type="button" aria-label="Войти в режим текста">
+    <svg class="sig-eq" viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+        <rect class="sig-eq-b" style="--eq-i:0" x="4" y="9.5" width="3.4" height="10.5" rx="1.7"/>
+        <rect class="sig-eq-b" style="--eq-i:1" x="10.3" y="4" width="3.4" height="16" rx="1.7"/>
+        <rect class="sig-eq-b" style="--eq-i:2" x="16.6" y="7" width="3.4" height="13" rx="1.7"/>
+    </svg>
+</button>
+<button class="sig-demo-hint" id="replay" type="button">Повторить вход ↺</button>
+<script>
+/* ============================================================
+ * Spotify Signature v1.2.0 — entrance module (inlined copy of
+ * entrance-animation.js; v1.2.0 FIXES: the wave timeout callback
+ * is seq-guarded (a stale timer from run N can no longer strip
+ * .sig-enter-wave mid-run N+1) and BOTH origin axes are checked
+ * (a missing origin.y no longer kills the iris clip-path).
+ * ============================================================ */
+(function (global) {
+    "use strict";
+
+    var ENTER_WAVE_SPEED_MS = 480; // dist(diagonal) → extra delay
+    var ENTER_LISTEN_MS = 2050;    // last ripple ends ≈1.6s (+ margin)
+
+    function begin(root, origin) {
+        dispose(root); // clear a previous run first — it bumps the seq
+        root.__enterSeq = (root.__enterSeq || 0) + 1;
+        var mySeq = root.__enterSeq; // captured AFTER the bump, or skip() would never match
+
+        var reduced =
+            typeof global.matchMedia === "function" &&
+            global.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        var rect = root.getBoundingClientRect();
+        var ox = rect.width / 2;
+        var oy = rect.height; // fallback: bottom center
+        // v1.2.0 FIX: BOTH axes are type-checked — {x:100} without y
+        // produced oy = NaN → "--ent-y: NaN%" → the clip-path var() went
+        // invalid and the iris silently vanished
+        if (origin && typeof origin.x === "number" && typeof origin.y === "number") {
+            ox = origin.x - rect.left;
+            oy = origin.y - rect.top;
+        }
+        ox = Math.min(Math.max(ox, 0), rect.width);
+        oy = Math.min(Math.max(oy, 0), rect.height);
+        root.style.setProperty("--ent-x", ((ox / (rect.width || 1)) * 100).toFixed(2) + "%");
+        root.style.setProperty("--ent-y", ((oy / (rect.height || 1)) * 100).toFixed(2) + "%");
+
+        var diag = Math.hypot(rect.width, rect.height) || 1;
+        var actors = root.querySelectorAll(
+            ".sig-cover-wrap, .sig-meta-title-row, .sig-meta-artists-row, .sig-meta-album, .sig-lyrics-col"
+        );
+        for (var i = 0; i < actors.length; i++) {
+            var r = actors[i].getBoundingClientRect();
+            var cx = r.left + r.width / 2 - rect.left;
+            var cy = r.top + r.height / 2 - rect.top;
+            var d = Math.hypot(cx - ox, cy - oy) / diag;
+            actors[i].style.setProperty("--ent-d", Math.round(130 + d * ENTER_WAVE_SPEED_MS) + "ms");
+        }
+
+        if (reduced) return function () {};
+
+        var timer = null;
+        function skip() {
+            if (root.__enterSeq !== mySeq) return;
+            root.classList.add("sig-enter-skip");
+            root.classList.remove("sig-enter-wave");
+            root.removeEventListener("click", skip, true);
+        }
+        root.classList.add("sig-enter-wave");
+        root.addEventListener("click", skip, true);
+        timer = setTimeout(function () {
+            // v1.2.0 FIX: the timeout callback is seq-guarded like skip().
+            // Without the guard a STALE timer from run N fired mid-run N+1
+            // (begin() bumps the seq but cannot reach the previous run's
+            // timer) and stripped .sig-enter-wave while the new wave was
+            // still rippling — rows whose delay had not elapsed never
+            // animated. The extension's inline copy has had this guard all
+            // along; the standalone module dropped it.
+            if (root.__enterSeq !== mySeq) return;
+            root.classList.remove("sig-enter-wave");
+            root.removeEventListener("click", skip, true);
+        }, ENTER_LISTEN_MS);
+
+        return function disposeRun() {
+            if (root.__enterSeq !== mySeq) return;
+            if (timer) clearTimeout(timer);
+            root.classList.remove("sig-enter-wave");
+            root.classList.remove("sig-enter-skip");
+            root.removeEventListener("click", skip, true);
+        };
+    }
+
+    function dispose(root) {
+        root.__enterSeq = (root.__enterSeq || 0) + 1; // stale callbacks no-op
+        root.classList.remove("sig-enter-wave");
+        root.classList.remove("sig-enter-skip");
+    }
+
+    global.SigEntrance = { begin: begin, dispose: dispose };
+})(typeof window !== "undefined" ? window : this);
+</script>
+<script>
+(function () {
+    "use strict";
+    var root = document.getElementById("overlay");
+    var handle = null;
+    var eqbtn = document.getElementById("eqbtn");
+
+    function run(origin) {
+        if (handle) handle();
+        root.classList.remove("sig-open-in");
+        SigEntrance.dispose(root);
+        void root.offsetWidth; // restart every animation/transition from zero
+        handle = SigEntrance.begin(root, origin);
+        requestAnimationFrame(function () {
+            root.classList.add("sig-open-in");
+        });
+    }
+
+    document.getElementById("replay").addEventListener("click", function (e) {
+        e.stopPropagation();
+        run({ x: e.clientX, y: e.clientY });
+    });
+    // the new icon: the iris grows out of the button itself + it pulses
+    // while the mode is open (the extension toggles .sig-btn-open)
+    eqbtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        eqbtn.classList.add("sig-btn-open");
+        run({ x: e.clientX, y: e.clientY });
+    });
+
+    /* ---------- DEMO ONLY: live line transition ----------
+       Auto-advances the active line (and follows on click) with the
+       same --sigd ladder + class set the extension drives, so the
+       v6.9 smoothness is visible without Spotify. */
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#lines .sig-demo-line"));
+    var active = -1;
+    var autoTimer = 0;
+
+    function setActive(i) {
+        if (i === active || i < 0 || i >= rows.length) return;
+        active = i;
+        for (var k = 0; k < rows.length; k++) {
+            var row = rows[k];
+            var d = Math.min(6, Math.abs(k - i));
+            row.style.setProperty("--sigd", String(d));
+            row.classList.toggle("sig-active", k === i);
+            row.classList.toggle("sig-past", k < i);
+            row.classList.toggle("sig-near", Math.abs(k - i) === 1);
+        }
+    }
+
+    function scheduleAuto() {
+        clearInterval(autoTimer);
+        autoTimer = setInterval(function () {
+            setActive((active + 1) % rows.length);
+        }, 3000);
+    }
+
+    rows.forEach(function (row, i) {
+        row.addEventListener("click", function (e) {
+            e.stopPropagation();
+            setActive(i);
+            scheduleAuto(); // demo convenience: resume the cycle
+        });
+    });
+
+    setActive(1);
+    scheduleAuto();
+    run(null); // first entrance on load (origin: bottom center)
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+/* ============================================================
+ * Spotify Signature v1.2.0 — SMOOTH LINES + IRIS + WAVE ENTRANCE
+ * Reference copy of the entrance stylesheet (v6.9-era snapshot of
+ * the embedded CSS string in spotify-signature.js; the extension
+ * builds with its own inlined text — drift between the copies is
+ * possible, the embedded one is authoritative).
+ *
+ * v1.2.0: + the prefers-reduced-motion block (the module's JS header
+ *   documents "the CSS media query shows everything at rest" — the
+ *   reference copy was missing it, the extension and the demo have it).
+ *
+ * v6.9 (the «текст дёргается» pass): the fullscreen transform
+ * scale is REMOVED (opacity + iris only — the scale repainted
+ * every pixel per frame on top of the clip-path animation), the
+ * open rides the one calm curve family (0.72s cubic-bezier(0.16,
+ * 1, 0.3, 1)), and the row ripple is scoped :not(.sig-active) —
+ * dropping the wave class at ~2s no longer replays the active
+ * line's entrance mid-session (the v6.8 double-animation bug).
+ * The v6.8 iris+wave choreography is otherwise KEPT.
+ *
+ * The closed overlay is clipped to a zero-radius circle at the
+ * click point (--ent-x/--ent-y, element-local %, set by JS);
+ * .sig-open-in grows the iris to 142% (the numeric farthest-corner
+ * equivalent) over 0.72s and the close collapses back to the same
+ * point. The content comes alive as a wave synchronized with the
+ * circle: JS writes --ent-d (130ms + normalized distance × 480ms)
+ * on the cover wrap, meta rows and lyric column; the lyric rows
+ * ripple per-row (+80/+200ms + nth-child ×40ms) through the inner
+ * .sig-line-text/.sig-line-tr under a TRANSIENT .sig-enter-wave
+ * class (dropped by JS at ~2s or on skip), so the --sigd depth
+ * ladder and the v6.6 active-line entrances are never overridden.
+ * Any click during the entrance adds .sig-enter-skip: everything
+ * jumps to its resting style.
+ * One calm curve family: cubic-bezier(0.16, 1, 0.3, 1).
+ * ============================================================ */
+
+/* ---------- fullscreen overlay portal (v4.1 "Obsidian Symphony") ----------
+   Exact values from the approved design reference: base #0c0e11,
+   champagne/amber/slate/smoke glows with mix-blend-screen, backdrop
+   vignette, filmic grain, Hanken Grotesk typography. */
+
+.sig-overlay {
+    position: fixed;
+    /* anchor ALL edges: without top/bottom the layer's height collapsed to
+       its content, leaving gaps where the native lyrics page peeked through */
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2147483000; /* above every client view/stacking context (lyrics, NPV, global nav) */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #0c0e11;
+    opacity: 0;
+    /* v6.9: the transform scale is GONE — a fullscreen layer rescaling
+       0.985→1 forced a repaint of every pixel each frame ON TOP of the
+       clip-path animation (the canvas visibly «трясётся» on open), and
+       a transform on the root breaks position:fixed descendants inside.
+       The iris (clip-path) alone carries the open now. */
+    clip-path: circle(0px at var(--ent-x, 50%) var(--ent-y, 100%));
+    /* v6.2: close eases out over ~0.42s (was 0.22s) — the mode melts back
+       into Spotify instead of blinking off; open overrides below */
+    transition: opacity 0.42s ease, bottom 0.42s cubic-bezier(0.16, 1, 0.3, 1), clip-path 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: "Hanken Grotesk", "CircularSp", "CircularSpTitle", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.sig-overlay.sig-open-in {
+    opacity: 1;
+    /* v6.8: the iris grows from the click point — 142% is the numeric
+       equivalent of «farthest-corner from ANY origin»: the % resolves
+       against sqrt(w²+h²)/√2 (≈684px on an 800×544 box) while the
+       worst-case corner distance is the full diagonal sqrt(w²+h²)
+       (≈967px), i.e. ~141.4%; the keyword itself cannot interpolate
+       with 0px, so the explicit 142% keeps the reveal numeric and
+       smooth. v6.9: the open rides the SAME calm curve family as
+       everything else — one family = one motion. */
+    clip-path: circle(142% at var(--ent-x, 50%) var(--ent-y, 100%));
+    transition: opacity 0.55s ease, bottom 0.42s cubic-bezier(0.16, 1, 0.3, 1), clip-path 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sig-overlay.sig-close-out {
+    opacity: 0;
+}
+
+/* v6.8: IRIS + WAVE entrance — no greeting card (the v6.7 welcome is
+   gone: the mode speaks through its own content). The canvas GROWS OUT
+   of the button that was clicked (clip-path iris on .sig-overlay, see
+   the root rule), and the content comes alive as a WAVE synchronized
+   with the growing circle: JS measures each block's distance to the
+   origin once on open and writes it as --ent-d (ms); CSS adds fixed
+   internal offsets, and the lyric rows ripple per-row (nth-child
+   stagger ×40ms) — the traveling deblur wave across the text is the
+   signature moment. One calm curve family (cubic-bezier(0.16, 1, 0.3,
+   1)) everywhere, transform/opacity/filter only, fill «backwards»
+   holds the hidden frame during the delay and RELEASES the resting
+   style at the end (no fill ever fights the cover tilt, the
+   follow-scroll inline styles or the idle chrome fades).
+   Timeline (t = 0 when openOverlay adds sig-open-in, one rAF after
+   mount):
+     0.00–0.72s  iris opens from the click point (clip-path transition)
+     0.13s+      wave: cover wrap → cover box → glow → meta rows →
+                 lyric column; rows ripple +80ms + n×40ms after it
+     ~1.6s       everything rests; JS frees the skip listener at 2s */
+.sig-overlay.sig-open-in .sig-stage {
+    animation: sigStageIn 0.3s ease backwards;
+}
+.sig-overlay.sig-open-in .sig-cover-wrap {
+    animation: sigCoverIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--ent-d, 130ms) backwards;
+}
+.sig-overlay.sig-open-in .sig-cover {
+    animation: sigCoverBoxIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 90ms) backwards;
+}
+.sig-overlay.sig-open-in .sig-cover-glow {
+    animation: sigGlowIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 200ms) backwards;
+}
+.sig-overlay.sig-open-in .sig-meta-title-row {
+    animation: sigMetaIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 120ms) backwards;
+}
+.sig-overlay.sig-open-in .sig-meta-artists-row {
+    animation: sigMetaIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 170ms) backwards;
+}
+.sig-overlay.sig-open-in .sig-meta-album {
+    animation: sigMetaIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 220ms) backwards;
+}
+.sig-overlay.sig-open-in .sig-lyrics-col {
+    animation: sigLyricsIn 0.35s ease calc(var(--ent-d, 130ms) + 40ms) backwards;
+}
+/* the per-row ripple runs on the row's INNER text elements through a
+   TRANSIENT class (.sig-enter-wave, added on open, removed by JS at
+   ~2s or on skip) — never on .sig-lyric itself: the row element owns
+   the depth-of-field opacity/blur ladder (--sigd), and an animation
+   there would force a foreign 100% frame and snap back on release.
+   v6.9 BUGFIX: the ripple is scoped to :not(.sig-active) rows — the
+   wave selector (4 classes) used to outrank the active-line rule (3),
+   so the active line ran sigRowIn during the entrance and REPLAYED it
+   when the class dropped. With the :not() the active row's shorthand
+   never changes, the drop restarts nothing. Rows rendered later join
+   via inherited --ent-d. */
+.sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-text {
+    animation: sigRowIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 80ms + var(--row-i, 0ms)) backwards;
+}
+.sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-tr {
+    animation: sigRowIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--ent-d, 130ms) + 200ms + var(--row-i, 0ms)) backwards;
+}
+.sig-lyrics-lines > .sig-lyric:nth-child(2)  { --row-i: 40ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(3)  { --row-i: 80ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(4)  { --row-i: 120ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(5)  { --row-i: 160ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(6)  { --row-i: 200ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(7)  { --row-i: 240ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(8)  { --row-i: 280ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(9)  { --row-i: 320ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(10) { --row-i: 360ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(11) { --row-i: 400ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(12) { --row-i: 440ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(13) { --row-i: 480ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(14) { --row-i: 520ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(15) { --row-i: 560ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(16) { --row-i: 600ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(17) { --row-i: 640ms; }
+.sig-lyrics-lines > .sig-lyric:nth-child(18) { --row-i: 680ms; }
+@keyframes sigStageIn {
+    0%   { opacity: 0; }
+    100% { opacity: 1; }
+}
+@keyframes sigCoverIn {
+    0%   { opacity: 0; transform: scale(0.94); filter: blur(10px); }
+    100% { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+@keyframes sigLyricsIn {
+    0%   { opacity: 0; }
+    100% { opacity: 1; }
+}
+@keyframes sigMetaIn {
+    0%   { opacity: 0; transform: translateY(8px); filter: blur(2px); }
+    100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes sigRowIn {
+    0%   { opacity: 0; transform: translateY(9px); filter: blur(3px); }
+    100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes sigGlowIn {
+    0%   { opacity: 0; }
+    100% { opacity: 0.34; } /* = the resting .sig-cover-glow opacity */
+}
+
+/* v6.8: instant skip — any click during the entrance (a capture-phase
+   listener; the click itself continues to the rows/menu unchanged) adds
+   sig-enter-skip: every entrance animation drops and each element jumps
+   to its resting style; JS also removes .sig-enter-wave, so the row
+   ripple ends at once */
+.sig-overlay.sig-enter-skip .sig-stage,
+.sig-overlay.sig-enter-skip .sig-cover-wrap,
+.sig-overlay.sig-enter-skip .sig-cover,
+.sig-overlay.sig-enter-skip .sig-cover-glow,
+.sig-overlay.sig-enter-skip .sig-meta-title-row,
+.sig-overlay.sig-enter-skip .sig-meta-artists-row,
+.sig-overlay.sig-enter-skip .sig-meta-album,
+.sig-overlay.sig-enter-skip .sig-lyrics-col,
+.sig-overlay.sig-enter-skip .sig-lyric {
+    animation: none !important;
+}
+
+/* v6.2: the close mirrors the entrance softly (0.3s) and first clears
+   any in-flight entrance animation, so a fast open→close never leaves a
+   stuck half-faded stage behind. v6.8: the canvas also collapses the
+   iris back to the origin (clip-path transition on the base rule) —
+   closing reads as folding the mode back into the button. */
+.sig-overlay.sig-close-out .sig-stage,
+.sig-overlay.sig-close-out .sig-cover-wrap,
+.sig-overlay.sig-close-out .sig-lyrics-col {
+    animation: none !important;
+    transition: opacity 0.3s ease, transform 0.3s ease !important;
+    opacity: 0;
+}
+.sig-overlay.sig-close-out .sig-stage {
+    transform: translateY(12px);
+}
+.sig-overlay.sig-close-out .sig-cover-wrap {
+    transform: scale(0.97);
+}
+.sig-overlay.sig-close-out .sig-lyrics-col {
+    transform: translateY(10px);
+}
+
+/* ---- companion keyframes (defined next to their elements in the
+   extension stylesheet; duplicated here so the reference file and
+   the demo are self-sufficient) ---- */
+
+@keyframes sigCoverBoxIn {
+    from { opacity: 0; transform: scale(0.92); filter: blur(14px); }
+    to   { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+
+/* ---- v1.2.0: reduced motion (ported from the extension stylesheet
+   and the demo) — the iris opens without the clip animation, all
+   entrance/wave/eq animations drop, everything shows at rest ---- */
+@media (prefers-reduced-motion: reduce) {
+    .sig-overlay {
+        clip-path: none !important;
+        transition: opacity 0.22s ease !important;
+    }
+    .sig-overlay.sig-open-in .sig-stage,
+    .sig-overlay.sig-open-in .sig-cover-wrap,
+    .sig-overlay.sig-open-in .sig-cover,
+    .sig-overlay.sig-open-in .sig-cover-glow,
+    .sig-overlay.sig-open-in .sig-meta-title-row,
+    .sig-overlay.sig-open-in .sig-meta-artists-row,
+    .sig-overlay.sig-open-in .sig-meta-album,
+    .sig-overlay.sig-open-in .sig-lyrics-col,
+    .sig-lyric {
+        animation: none !important;
+    }
+    .sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-text,
+    .sig-overlay.sig-enter-wave .sig-lyric:not(.sig-active) .sig-line-tr {
+        animation: none !important;
+    }
+    .sig-eq .sig-eq-b {
+        animation: none !important;
+    }
+}
